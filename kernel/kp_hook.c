@@ -2,6 +2,8 @@
 #include <linux/compat.h>
 #include <linux/workqueue.h>
 
+extern int ksu_rc_len;
+
 #define DECL_KP(name, sym, pre)                                                \
 	struct kprobe name = {                                                 \
 		.symbol_name = sym,                                            \
@@ -19,7 +21,7 @@
 // ksud.c
 
 static struct work_struct stop_vfs_read_work, stop_execve_hook_work,
-	stop_input_hook_work;
+	stop_input_hook_work,stop_init_rc_hook_work;
 
 #ifndef CONFIG_KSU_SUSFS
 static int sys_execve_handler_pre(struct kprobe *p, struct pt_regs *regs)
@@ -57,7 +59,8 @@ static int sys_fstat_handler_pre(struct kretprobe_instance *p,
 {
 	struct pt_regs *real_regs = PT_REAL_REGS(regs);
 	unsigned int fd = PT_REGS_PARM1(real_regs);
-	void *statbuf = PT_REGS_PARM2(real_regs);
+	// void *statbuf = PT_REGS_PARM2(real_regs);
+	void *statbuf = (void *)(uintptr_t)PT_REGS_PARM2(real_regs);
 	*(void **)&p->data = NULL;
 
 	struct file *file = fget(fd);
@@ -205,7 +208,7 @@ static int reboot_handler_pre(struct kprobe *p, struct pt_regs *regs)
 	void __user **arg = (void __user **)&PT_REGS_SYSCALL_PARM4(real_regs);
 
 	// cmd is not really used here, so we NULL!
-	if (ksu_handle_sys_reboot(magic1, magic2, NULL, arg)) {
+	if (ksu_handle_sys_reboot(magic1, magic2, 0, arg)) {
 		pr_err("kp_hook: sys_reboot failure\n");
 	}
 

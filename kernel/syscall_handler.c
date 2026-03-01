@@ -7,13 +7,20 @@
 #include <linux/ptrace.h>
 #include <linux/slab.h>
 #include <asm/syscall.h>
+#include <linux/version.h>    // 解决 LINUX_VERSION_CODE
+#include <linux/sched.h>
+#include <linux/file.h>
+#include <linux/uaccess.h>
 
+#include "ksu.h"              // 解决 ksu_su_compat_enabled
+#include "ksud.h"             // 解决 KSUD_PATH
 #include <trace/events/syscalls.h>
 // Tracepoint registration count management
 // == 1: just us
 // >  1: someone else is also using syscall tracepoint e.g. ftrace
 static int tracepoint_reg_count = 0;
 static DEFINE_SPINLOCK(tracepoint_reg_lock);
+extern bool ksu_su_compat_enabled;
 
 void ksu_clear_task_tracepoint_flag_if_needed(struct task_struct *t)
 {
@@ -81,6 +88,7 @@ static void ksu_mark_running_process_locked(void)
 	read_unlock(&tasklist_lock);
 }
 
+__attribute__((no_sanitize("cfi")))
 void ksu_mark_running_process(void)
 {
 	unsigned long flags;
@@ -92,7 +100,7 @@ void ksu_mark_running_process(void)
 	}
 	spin_unlock_irqrestore(&tracepoint_reg_lock, flags);
 }
-
+EXPORT_SYMBOL_GPL(ksu_mark_running_process);
 // Get task mark status
 // Returns: 1 if marked, 0 if not marked, -ESRCH if task not found
 int ksu_get_task_mark(pid_t pid)
@@ -274,42 +282,83 @@ static void ksu_sys_enter_handler(void *data, struct pt_regs *regs, long id)
 		if (ksu_su_compat_enabled) {
 			// Handle newfstatat
 			if (id == __NR_newfstatat) {
-				int *dfd = (int *)&PT_REGS_PARM1(regs);
-				const char __user **filename_user =
-					(const char __user **)&PT_REGS_PARM2(
-						regs);
-				int *flags =
-					(int *)&PT_REGS_SYSCALL_PARM4(regs);
-				ksu_handle_stat(dfd, filename_user, flags);
+				// unsigned long parm1 = PT_REGS_PARM1(regs);
+				// int *dfd = (int *)&parm1;
+				// const char __user **filename_user =
+				// 	(const char __user **)&PT_REGS_PARM2(
+				// 		regs);
+				// int *flags =
+				// 	(int *)&PT_REGS_SYSCALL_PARM4(regs);
+				// ksu_handle_stat(dfd, filename_user, flags);
+				// return;
+
+
+				int dfd_val = (int)PT_REGS_PARM1(regs);
+				const char __user *fname_user_ptr = (const char __user *)PT_REGS_PARM2(regs);
+				int flags_val = (int)PT_REGS_SYSCALL_PARM4(regs);
+
+				// 这里的 fname_user_ptr 是 const char __user *
+				// 取地址后变成 const char __user **，完全符合 sucompat.h 的定义
+				ksu_handle_stat(&dfd_val, &fname_user_ptr, &flags_val);
+
+				// 写回寄存器
+				regs->regs[1] = (unsigned long)fname_user_ptr;
 				return;
 			}
 
 			// Handle faccessat
 			if (id == __NR_faccessat) {
-				int *dfd = (int *)&PT_REGS_PARM1(regs);
-				const char __user **filename_user =
-					(const char __user **)&PT_REGS_PARM2(
-						regs);
-				int *mode = (int *)&PT_REGS_PARM3(regs);
-				ksu_handle_faccessat(dfd, filename_user, mode,
-						     NULL);
+				// unsigned long parm1 = PT_REGS_PARM1(regs);
+				// int *dfd = (int *)&parm1;
+				// const char __user **filename_user =
+				// 	(const char __user **)&PT_REGS_PARM2(
+				// 		regs);
+				// int *mode = (int *)&PT_REGS_PARM3(regs);
+				// ksu_handle_faccessat(dfd, filename_user, mode,
+				// 		     NULL);
+				// return;
+				// 1. 处理 dfd
+				unsigned long parm1 = PT_REGS_PARM1(regs);
+				int dfd_val = (int)parm1;
+
+				// 2. 处理 filename (注意：这里需要传 const char __user ** 的地址)
+				const char __user *fname_user_ptr = (const char __user *)PT_REGS_PARM2(regs);
+
+				// 3. 处理 mode
+				int mode_val = (int)PT_REGS_PARM3(regs);
+
+				// 4. 调用 (传递局部变量的地址)
+				ksu_handle_faccessat(&dfd_val, &fname_user_ptr, &mode_val, NULL);
+
+				// 5. 重要：如果函数内部修改了路径，需要写回寄存器
+				regs->regs[1] = (unsigned long)fname_user_ptr;
 				return;
 			}
 
 			// Handle execve
 			if (id == __NR_execve) {
-				const char __user **filename_user =
-					(const char __user **)&PT_REGS_PARM1(
-						regs);
-				if (current->pid != 1 &&
-				    is_init(get_current_cred())) {
-					ksu_handle_init_mark_tracker(
-						filename_user);
+				// const char __user **filename_user =
+				// 	(const char __user **)&PT_REGS_PARM1(
+				// 		regs);
+				// if (current->pid != 1 &&
+				//     is_init(get_current_cred())) {
+				// 	ksu_handle_init_mark_tracker(
+				// 		filename_user);
+				// } else {
+				// 	ksu_handle_execve_sucompat(
+				// 		NULL, filename_user, NULL, NULL,
+				// 		NULL);
+				// }
+				// return;
+				// 定义局部变量承接用户空间地址
+				const char __user *fname_user_ptr = (const char __user *)PT_REGS_PARM1(regs);
+				if (current->pid != 1 && is_init(get_current_cred())) {
+					ksu_handle_init_mark_tracker(&fname_user_ptr);
 				} else {
-					ksu_handle_execve_sucompat(
-						NULL, filename_user, NULL, NULL,
-						NULL);
+					ksu_handle_execve_sucompat(NULL, &fname_user_ptr, NULL, NULL, NULL);
 				}
+				// 写回寄存器以防路径被重定向
+				regs->regs[0] = (unsigned long)fname_user_ptr;
 				return;
 			}
 		}
