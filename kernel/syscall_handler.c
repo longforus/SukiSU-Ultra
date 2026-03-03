@@ -15,6 +15,7 @@
 #include "ksu.h"              // 解决 ksu_su_compat_enabled
 #include "ksud.h"             // 解决 KSUD_PATH
 #include <trace/events/syscalls.h>
+#include <linux/export.h>
 // Tracepoint registration count management
 // == 1: just us
 // >  1: someone else is also using syscall tracepoint e.g. ftrace
@@ -89,6 +90,7 @@ static void ksu_mark_running_process_locked(void)
 }
 
 __attribute__((no_sanitize("cfi")))
+__used
 void ksu_mark_running_process(void)
 {
 	unsigned long flags;

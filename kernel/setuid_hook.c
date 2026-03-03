@@ -49,9 +49,10 @@ extern u32 susfs_zygote_sid;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 extern void susfs_run_sus_path_loop(uid_t uid);
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-extern void susfs_reorder_mnt_id(void);
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+//fixme 目前版本中找不到这个方法的定义,先注释掉,后续如果需要再完善
+// #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+// extern void susfs_reorder_mnt_id(void);
+// #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 #endif // #ifdef CONFIG_KSU_SUSFS
 
 static void ksu_install_manager_fd_tw_func(struct callback_head *cb)
@@ -74,7 +75,7 @@ static void do_install_manager_fd(void)
 }
 
 extern void disable_seccomp(void);
-#ifndef CONFIG_KSU_SUSFS
+
 int ksu_handle_setuid_common(uid_t new_uid, uid_t old_uid, uid_t new_euid)
 {
 #ifdef CONFIG_KSU_DEBUG
@@ -105,7 +106,7 @@ int ksu_handle_setuid_common(uid_t new_uid, uid_t old_uid, uid_t new_euid)
 
 	return 0;
 }
-#else
+#ifdef CONFIG_KSU_SUSFS
 int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid)
 {
 	// we rely on the fact that zygote always call setresuid(3) with same uids
@@ -178,11 +179,11 @@ int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid)
 do_umount:
 	// Handle kernel umount
 	ksu_handle_umount(old_uid, new_uid);
-
-#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-	// We can reorder the mnt_id now after all sus mounts are umounted
-	susfs_reorder_mnt_id();
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+//fixme 目前版本中找不到这个方法的定义,先注释掉,后续如果需要再完善
+// #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+// 	// We can reorder the mnt_id now after all sus mounts are umounted
+// 	susfs_reorder_mnt_id();
+// #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	susfs_run_sus_path_loop(new_uid);

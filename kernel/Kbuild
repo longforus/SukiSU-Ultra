@@ -14,6 +14,7 @@ ksu_obj-y += seccomp_cache.o
 ksu_obj-y += file_wrapper.o
 ksu_obj-y += su_mount_ns.o
 ksu_obj-y += shim.o
+ksu_obj-y += syscall_handler.o
 ksu_obj-y += selinux/selinux.o
 ksu_obj-y += selinux/sepolicy.o
 ksu_obj-y += selinux/rules.o

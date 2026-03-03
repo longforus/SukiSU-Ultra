@@ -185,6 +185,14 @@ static int do_execve_sucompat_for_kp(const char __user **filename_user)
 	(ksu_sucompat_user_common(filename_ptr, "sys_execve", true))
 #endif
 
+
+int ksu_handle_execve_sucompat(int *fd, const char __user **filename_user,
+			       void *__never_use_argv, void *__never_use_envp,
+			       int *__never_use_flags)
+{
+	return handle_execve_sucompat(filename_user);
+}
+
 #ifndef CONFIG_KSU_SUSFS
 int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 			 int *__unused_flags)
@@ -197,12 +205,6 @@ int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
 	return ksu_sucompat_user_common(filename_user, "newfstatat", false);
 }
 
-int ksu_handle_execve_sucompat(int *fd, const char __user **filename_user,
-			       void *__never_use_argv, void *__never_use_envp,
-			       int *__never_use_flags)
-{
-	return handle_execve_sucompat(filename_user);
-}
 
 int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 				 void *__never_use_argv, void *__never_use_envp,

@@ -276,6 +276,7 @@ out_unlock:
 	return result;
 }
 
+__attribute__((no_sanitize("cfi")))
 bool __ksu_is_allow_uid(uid_t uid)
 {
 	int i;

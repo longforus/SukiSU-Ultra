@@ -169,7 +169,7 @@ void kp_handle_ksud_stop(enum ksud_stop_code stop_code)
 void kp_handle_ksud_init(void)
 {
 	int ret;
-
+	#ifndef CONFIG_KSU_SUSFS
 	ret = register_kprobe(&execve_kp);
 	pr_info("ksud: execve_kp: %d\n", ret);
 
@@ -185,14 +185,17 @@ void kp_handle_ksud_init(void)
 	INIT_WORK(&stop_init_rc_hook_work, do_stop_init_rc_hook);
 	INIT_WORK(&stop_execve_hook_work, do_stop_execve_hook);
 	INIT_WORK(&stop_input_hook_work, do_stop_input_hook);
+	#endif
 }
 
 void kp_handle_ksud_exit(void)
 {
+	#ifndef CONFIG_KSU_SUSFS
 	unregister_kprobe(&execve_kp);
 	// this should be done before unregister sys_read_kp
 	// unregister_kprobe(&sys_read_kp);
 	unregister_kprobe(&input_event_kp);
+	#endif
 }
 
 // supercalls.c
