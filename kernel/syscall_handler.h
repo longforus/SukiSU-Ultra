@@ -18,7 +18,7 @@ void ksu_mark_running_process(void);
 int ksu_get_task_mark(pid_t pid);
 int ksu_set_task_mark(pid_t pid, bool mark);
 
-static inline void ksu_set_task_tracepoint_flag(struct task_struct *t)
+void ksu_set_task_tracepoint_flag(struct task_struct *t)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
 	set_task_syscall_work(t, SYSCALL_TRACEPOINT);
@@ -27,7 +27,7 @@ static inline void ksu_set_task_tracepoint_flag(struct task_struct *t)
 #endif
 }
 
-static inline void ksu_clear_task_tracepoint_flag(struct task_struct *t)
+void ksu_clear_task_tracepoint_flag(struct task_struct *t)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
 	clear_task_syscall_work(t, SYSCALL_TRACEPOINT);

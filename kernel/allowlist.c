@@ -305,6 +305,14 @@ bool __ksu_is_allow_uid(uid_t uid)
 	return false;
 }
 
+// 这里的实现会被编译进 allowlist.o
+bool ksu_is_allow_uid(uid_t uid)
+{
+    return unlikely(__ksu_is_allow_uid(uid));
+}
+// 如果这个函数要跨模块调用，最好导出符号
+EXPORT_SYMBOL_GPL(ksu_is_allow_uid);
+
 bool __ksu_is_allow_uid_for_current(uid_t uid)
 {
 	if (unlikely(uid == 0)) {

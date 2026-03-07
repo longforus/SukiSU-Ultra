@@ -2,6 +2,9 @@
 #include <linux/pgtable.h>
 #include <linux/printk.h>
 #include <linux/preempt.h>
+#include <linux/version.h>
+#include <linux/sched.h>
+#include <linux/mm.h>
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
 #include <linux/sched/task.h>

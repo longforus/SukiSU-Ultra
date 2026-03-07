@@ -2,6 +2,7 @@
 #define __KSU_H_ARCH
 
 #include <linux/version.h>
+#include <asm/ptrace.h>
 
 #if defined(__aarch64__)
 
@@ -79,14 +80,22 @@ extern long __x64_sys_setns(const struct pt_regs *regs);
 #endif
 
 /* allow some architecutres to override `struct pt_regs` */
+// #ifndef __PT_REGS_CAST
+// #define __PT_REGS_CAST(x) (x)
+// #endif
 #ifndef __PT_REGS_CAST
-#define __PT_REGS_CAST(x) (x)
+#define __PT_REGS_CAST(x) ((struct pt_regs *)(x)) // 强制转换，确保编译器知道它有 regs 数组
 #endif
 
-#define PT_REGS_PARM1(x) (__PT_REGS_CAST(x)->__PT_PARM1_REG)
-#define PT_REGS_PARM2(x) (__PT_REGS_CAST(x)->__PT_PARM2_REG)
-#define PT_REGS_PARM3(x) (__PT_REGS_CAST(x)->__PT_PARM3_REG)
-#define PT_REGS_SYSCALL_PARM4(x) (__PT_REGS_CAST(x)->__PT_SYSCALL_PARM4_REG)
+// #define PT_REGS_PARM1(x) (__PT_REGS_CAST(x)->__PT_PARM1_REG)
+// #define PT_REGS_PARM2(x) (__PT_REGS_CAST(x)->__PT_PARM2_REG)
+// #define PT_REGS_PARM3(x) (__PT_REGS_CAST(x)->__PT_PARM3_REG)
+// #define PT_REGS_SYSCALL_PARM4(x) (__PT_REGS_CAST(x)->__PT_SYSCALL_PARM4_REG)
+#define PT_REGS_PARM1(x) (__PT_REGS_CAST(x)->regs[0])
+#define PT_REGS_PARM2(x) (__PT_REGS_CAST(x)->regs[1])
+#define PT_REGS_PARM3(x) (__PT_REGS_CAST(x)->regs[2])
+#define PT_REGS_SYSCALL_PARM4(x) (__PT_REGS_CAST(x)->regs[3])
+
 #define PT_REGS_CCALL_PARM4(x) (__PT_REGS_CAST(x)->__PT_CCALL_PARM4_REG)
 #define PT_REGS_PARM5(x) (__PT_REGS_CAST(x)->__PT_PARM5_REG)
 #define PT_REGS_PARM6(x) (__PT_REGS_CAST(x)->__PT_PARM6_REG)
