@@ -292,6 +292,14 @@ int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 {
 	char path[sizeof(su_path) + 1] = { 0 };
 
+	if (unlikely(!filename_user)) {
+		return 0;
+	}
+
+	if (!is_su_allowed()) {
+		return 0;
+	}
+
 	ksu_strncpy_from_user_nofault(path, *filename_user, sizeof(path));
 
 	if (unlikely(!memcmp(path, su_path, sizeof(su_path)))) {
@@ -309,6 +317,10 @@ int ksu_handle_stat(int *dfd, struct filename **filename, int *flags)
 		return 0;
 	}
 
+	if (!is_su_allowed()) {
+		return 0;
+	}
+
 	if (likely(memcmp((*filename)->name, su_path, sizeof(su_path)))) {
 		return 0;
 	}
@@ -323,6 +335,10 @@ int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
 	char path[sizeof(su_path) + 1] = { 0 };
 
 	if (unlikely(!filename_user)) {
+		return 0;
+	}
+
+	if (!is_su_allowed()) {
 		return 0;
 	}
 

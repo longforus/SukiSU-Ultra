@@ -1011,6 +1011,11 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
 	if (magic1 != KSU_INSTALL_MAGIC1)
 		return -EINVAL;
 
+	// 权限防护：只有 root (uid 0) 或已绑定的 manager 才有权限调用 KSU reboot supercall
+	// 未授权的普通沙箱应用探测 0xDEADBEEF 时直接返回 -EINVAL，让内核跳转至原生逻辑返回 -EPERM
+	if (current_uid().val != 0 && !is_manager())
+		return -EINVAL;
+
 	// Rare case that unlikely to happen
 	if (unlikely(!arg))
 		return -EINVAL;
@@ -1031,7 +1036,7 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
 		return ksu_handle_fd_request(argp);
 	}
 
-	return 0;
+	return -EINVAL;
 }
 
 #else
@@ -1039,6 +1044,12 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
 			  void __user **arg)
 {
 	if (magic1 != KSU_INSTALL_MAGIC1) {
+		return -EINVAL;
+	}
+
+	// 权限防护：只有 root (uid 0) 或已绑定的 manager 才有权限调用 KSU / susfs 的 reboot supercall
+	// 未授权的普通沙箱应用探测 0xDEADBEEF 时直接返回 -EINVAL，让内核跳转至原生逻辑返回 -EPERM
+	if (current_uid().val != 0 && !is_manager()) {
 		return -EINVAL;
 	}
 
@@ -1144,7 +1155,7 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
 		return ksu_handle_fd_request(argp);
 	}
 
-	return 0;
+	return -EINVAL;
 }
 #endif // #ifndef CONFIG_KSU_SUSFS
 

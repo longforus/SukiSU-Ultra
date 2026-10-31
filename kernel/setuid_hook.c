@@ -97,7 +97,9 @@ int ksu_handle_setuid_common(uid_t new_uid, uid_t old_uid, uid_t new_euid)
 		disable_seccomp();
 #ifdef CONFIG_KSU_SYSCALL_HOOK
 		ksu_set_task_tracepoint_flag(current);
+#endif
 	} else {
+#ifdef CONFIG_KSU_SYSCALL_HOOK
 		ksu_clear_task_tracepoint_flag_if_needed(current);
 #endif
 	}
@@ -191,6 +193,10 @@ do_umount:
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 
 	susfs_set_current_proc_umounted();
+
+#ifdef CONFIG_KSU_SYSCALL_HOOK
+	ksu_clear_task_tracepoint_flag_if_needed(current);
+#endif
 
 	return 0;
 }
