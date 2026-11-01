@@ -324,6 +324,17 @@ bool __ksu_is_allow_uid_for_current(uid_t uid)
 
 bool ksu_uid_should_umount(uid_t uid)
 {
+	/*
+	 * 已授权 root 的 app 不参与 umount。
+	 * 否则 zygote->app 的 setresuid 会走进 do_umount，给进程打上
+	 * TIF_PROC_UMOUNTED（并清掉 syscall tracepoint 标记），
+	 * 之后 fs/exec.c 的 su_compat 钩子被整段跳过 —— 表现就是
+	 * app 里 execve("/system/bin/su") 直接 ENOENT，Termux 无法 su。
+	 * 这也与上游语义一致：授权 app 应当能看到模块与 /data/adb。
+	 */
+	if (unlikely(ksu_is_allow_uid(uid)))
+		return false;
+
 	struct app_profile profile = { .current_uid = uid };
 	if (likely(ksu_is_manager_appid_valid()) &&
 		unlikely(ksu_get_manager_appid() == uid % PER_USER_RANGE)) {

@@ -89,10 +89,15 @@ static inline bool is_su_allowed(void)
 	if (!ksu_su_compat_enabled)
 		return false;
 #endif
-#ifdef CONFIG_SECCOMP
-	if (likely(!!current->seccomp.mode))
-		return false;
-#endif
+	/*
+	 * 注意：这里**不能**因为 current->seccomp.mode 非 0 就直接拒绝。
+	 * 所有 zygote fork 出来的 Android app 都带 seccomp filter（Seccomp: 2），
+	 * 而 stat/faccessat 的 su->sh 重定向正是依赖 is_su_allowed()：
+	 * 一旦在 app 里返回 false，/system/bin/su 对所有 app 都查不到，
+	 * shell 在 execve 之前做的存在性检查就会先失败（"su: not found"），
+	 * 授权 app（Termux/tsu 等）因此永远用不了 su。
+	 * 安全性由下面的 allowlist 校验保证，未授权 uid 仍然拿不到任何重定向。
+	 */
 	if (!ksu_is_allow_uid_for_current(current_uid().val))
 		return false;
 
