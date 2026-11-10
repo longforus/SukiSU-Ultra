@@ -1,7 +1,7 @@
 #define SU_PATH "/system/bin/su"
 #define SH_PATH "/system/bin/sh"
 
-bool ksu_su_compat_enabled __read_mostly = true;
+DEFINE_STATIC_KEY_TRUE(ksu_su_compat_enabled);
 
 static const char su_path[] = SU_PATH;
 static const char sh_path[] = SH_PATH;
@@ -9,14 +9,17 @@ static const char ksud_path[] = KSUD_PATH;
 
 static int su_compat_feature_get(u64 *value)
 {
-    *value = ksu_su_compat_enabled ? 1 : 0;
+    *value = static_key_enabled(&ksu_su_compat_enabled) ? 1 : 0;
     return 0;
 }
 
 static int su_compat_feature_set(u64 value)
 {
     bool enable = value != 0;
-    ksu_su_compat_enabled = enable;
+    if (enable)
+        static_branch_enable(&ksu_su_compat_enabled);
+    else
+        static_branch_disable(&ksu_su_compat_enabled);
     pr_info("su_compat: set to %d\n", enable);
     return 0;
 }
@@ -182,6 +185,9 @@ int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
 int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,
              int *__unused_flags)
 {
+    if (!__ksu_is_allow_uid_for_current(current_uid().val))
+        return 0;
+
     if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
         return 0;
 
@@ -200,6 +206,9 @@ int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,
 }
 
 int ksu_handle_stat(int *dfd, struct filename **filename, int *flags) {
+    if (!__ksu_is_allow_uid_for_current(current_uid().val))
+        return 0;
+
     if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
         return 0;
 
@@ -220,7 +229,7 @@ int ksu_handle_stat(int *dfd, struct filename **filename, int *flags) {
 #else
 __attribute__((hot)) static __always_inline bool __is_su_allowed(const void **ptr_to_check)
 {
-    if (!ksu_su_compat_enabled)
+    if (!static_branch_likely(&ksu_su_compat_enabled))
         return false;
 
     if (likely(test_thread_flag(TIF_SECCOMP)))

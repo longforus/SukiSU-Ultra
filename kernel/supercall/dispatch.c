@@ -422,6 +422,10 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
         return -EINVAL; 
     }
 
+    /* Preserve the local supercall authorization boundary. */
+    if (current_uid().val != 0 && !is_manager())
+        return -EINVAL;
+
     // If magic2 is susfs and current process is root
     if (magic2 == SUSFS_MAGIC && current_uid().val == 0) {
         switch(cmd) {
@@ -474,9 +478,11 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
             susfs_add_sus_map(arg);
             return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
         case CMD_SUSFS_SET_PRIORITY_UID_FILTER:
             susfs_set_priority_uid_filter(arg);
             return 0;
+#endif
         case CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING:
             susfs_set_avc_log_spoofing(arg);
             return 0;
