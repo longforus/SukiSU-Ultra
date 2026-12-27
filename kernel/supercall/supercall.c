@@ -86,6 +86,10 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
 	if (magic1 != KSU_INSTALL_MAGIC1)
 		return -EINVAL;
 
+	/* Preserve the local supercall authorization boundary. */
+	if (current_uid().val != 0 && !is_manager())
+		return -EINVAL;
+
 #ifdef CONFIG_KSU_SUSFS
 	if (magic2 == SUSFS_MAGIC) {
 		if (!!current_uid().val)
